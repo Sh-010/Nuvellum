@@ -18,6 +18,15 @@ risk: "sensitive"
 editorialReview: "passed"
 reviewedBy: ""
 verification: "uncertain"
+image: "/uploads/articles/orange-county-board-considers-removing-john-wayne-s-name-from-airport.jpg"
+imageAlt: "The economy cabin of a United Airlines Boeing 737 just after landing at John Wayne Orange County Airport in Orange County, California"
+imageProvider: "wikimedia"
+imageKind: "photo"
+imageCaption: "File photo: The economy cabin of a United Airlines Boeing 737 just after landing at John Wayne Orange County Airport in Orange County, California"
+imageCredit: "Famartin"
+imageLicense: "CC BY-SA 4.0"
+imageLicenseUrl: "https://creativecommons.org/licenses/by-sa/4.0"
+imageSourcePage: "https://commons.wikimedia.org/wiki/File:2025-08-08_23_53_29_UTC_The_economy_cabin_of_a_United_Airlines_Boeing_737_just_after_landing_at_John_Wayne_Orange_County_Airport_in_Orange_County,_California.jpg"
 ---
 
 The Orange County Board of Supervisors is set to consider a proposal to remove the late actor John Wayne's name from the local airport near Irvine, returning the facility to its previous title of Orange County Airport. 
