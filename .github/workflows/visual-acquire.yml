@@ -41,7 +41,7 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
           ssh-key: ${{ secrets.NUVELLUM_DEPLOY_KEY }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Find this branch's article
