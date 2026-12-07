@@ -6,7 +6,7 @@ type: "News"
 author: "Nuvellum Global Desk"
 date: "2026-12-07"
 publishedAt: "2026-12-07T02:19:31Z"
-readingTime: "2 min"
+readingTime: "1 min"
 status: "published"
 tags: ["Pokemon TCG", "tabletop games", "collectibles", "Nintendo"]
 regions: []
