@@ -6,7 +6,7 @@ type: "News"
 author: "Nuvellum Global Desk"
 date: "2026-12-08"
 publishedAt: "2026-12-08T23:42:58Z"
-readingTime: "2 min"
+readingTime: "1 min"
 status: "published"
 tags: ["Hacks", "Los Angeles", "tax incentives", "Hollywood Chamber of Commerce", "film production"]
 regions: ["north-america"]
