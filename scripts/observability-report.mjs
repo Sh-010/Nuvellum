@@ -36,8 +36,10 @@ async function api(path) {
 if (repo && token) {
   try {
     const runs = await api('/actions/runs?branch=main&per_page=100');
-    // Duplicate guard is triggered on incoming article branches, not on main.
-    const core = ['Build Nuvellum', 'Security checks', 'CodeQL'];
+    // Build Nuvellum is enforced on each incoming PR head before publication.
+    // The auto-publish gate merges with GITHUB_TOKEN, so GitHub suppresses a
+    // follow-on push workflow on main; production smoke is the post-merge check.
+    const core = ['Security checks', 'CodeQL'];
     for (const name of core) {
       const run = (runs?.workflow_runs || []).find(r => r.name === name);
       if (!run) {
@@ -85,10 +87,24 @@ if (repo && token) {
     const ref = await api('/git/ref/heads/main');
     const sha = ref?.object?.sha;
     if (sha) {
-      const checks = await api(`/commits/${sha}/check-runs?per_page=100`);
-      github.deploymentChecks = (checks?.check_runs || [])
+      const [checks, statuses] = await Promise.all([
+        api(`/commits/${sha}/check-runs?per_page=100`),
+        api(`/commits/${sha}/statuses?per_page=50`)
+      ]);
+      const checkSignals = (checks?.check_runs || [])
         .filter(x => /vercel|deploy/i.test(String(x.name || '')))
         .map(x => ({ name:x.name, status:x.status, conclusion:x.conclusion, url:x.html_url }));
+      // Vercel commonly reports a commit status rather than a Checks API run.
+      // Keep only its newest status per context (GitHub returns them newest first).
+      const statusSignals = new Map();
+      for (const item of statuses || []) {
+        const context = String(item.context || '');
+        if (!/vercel|deploy/i.test(context) || statusSignals.has(context)) continue;
+        statusSignals.set(context, {
+          name:context, status:'completed', conclusion:item.state, url:item.target_url || ''
+        });
+      }
+      github.deploymentChecks = [...checkSignals, ...statusSignals.values()];
       for (const check of github.deploymentChecks) {
         if (check.status === 'completed' && !['success','neutral','skipped'].includes(check.conclusion)) {
           errors.push(`Deployment check "${check.name}" concluded ${check.conclusion}`);
@@ -101,7 +117,7 @@ if (repo && token) {
 }
 
 const age = staleHours(content.latestAutomatedAt);
-if (autopublish && age !== null && age > 48) {
+if (autopublish && age !== null && age > 12) {
   warnings.push(`No automated publication for ${Math.round(age)}h while autopublish is on`);
 }
 
@@ -132,6 +148,7 @@ const lines = [
   '',
   '## GitHub / deployment',
   ...Object.entries(github.workflows).map(([name, run]) => `- ${name}: ${run.status}/${run.conclusion || '—'}`),
+  '- Build Nuvellum: enforced on incoming PR heads by the publication gate; not expected as a main-branch push run after GITHUB_TOKEN merges',
   `- Open incoming PRs: ${github.incomingPrs.length}`,
   `- Deployment checks on main: ${github.deploymentChecks.length ? github.deploymentChecks.map(x => `${x.name}=${x.status}/${x.conclusion || '—'}`).join(', ') : 'none reported'}`,
   '',

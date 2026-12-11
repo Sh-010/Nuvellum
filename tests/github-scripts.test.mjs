@@ -41,8 +41,24 @@ function mockGitHub(state) {
       let body = ''; req.on('data', c => body += c); req.on('end', () => { const pr = state.prs.find(x => x.number === +m[1]); Object.assign(pr, JSON.parse(body)); (state.closed ||= []).push(+m[1]); json(200, pr); });
       return;
     }
-    if (req.method === 'POST' && (m = p.match(new RegExp(`^${base}/issues/(\\d+)/(labels|comments)$`)))) {
-      let body = ''; req.on('data', c => body += c); req.on('end', () => { (state[m[2]] ||= []).push({ number: +m[1], ...JSON.parse(body) }); json(200, {}); });
+    const issueParts = p.startsWith(`${base}/issues/`) ? p.slice(`${base}/issues/`.length).split('/') : [];
+    if (req.method === 'POST' && issueParts.length === 2 && Number.isSafeInteger(Number(issueParts[0])) && ['labels', 'comments'].includes(issueParts[1])) {
+      const issueNumber = Number(issueParts[0]);
+      const action = issueParts[1];
+      let body = ''; req.on('data', c => body += c); req.on('end', () => {
+        const payload = JSON.parse(body);
+        (state[action] ||= []).push({ number: issueNumber, ...payload });
+        if (action === 'labels') {
+          const pr = state.prs.find(x => x.number === issueNumber);
+          if (pr) {
+            pr.labels ||= [];
+            for (const name of payload.labels || []) {
+              if (!pr.labels.some(label => String(label.name || label) === name)) pr.labels.push({ name });
+            }
+          }
+        }
+        json(200, {});
+      });
       return;
     }
     if (req.method === 'POST' && p === `${base}/labels`) return json(201, {});
@@ -76,7 +92,7 @@ function run(script, env) {
   });
 }
 
-const green = () => REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' }));
+const green = () => REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' }));
 
 function prFor(number, slug, sha, extra = {}) {
   return {
@@ -168,7 +184,9 @@ test('auto-publish: a time-sensitive candidate waiting over 6h is closed as stal
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(state.closed, [1], 'the 7h-old News PR is closed');
     assert.ok(!state.merged.some(m => m.number === 1), 'a stale story is never published');
-    assert.deepEqual(state.labels, [{ number: 1, labels: ['stale'] }]);
+    assert.deepEqual(state.labels.filter(x => x.labels?.includes('stale')), [{ number: 1, labels: ['stale'] }]);
+    assert.ok(state.labels.some(x => x.number === 2 && x.labels.includes('needs-human')), `sensitive stories are explicitly marked for human review; labels=${JSON.stringify(state.labels)}; output=${r.out}`);
+    assert.ok(state.labels.some(x => x.number === 3 && x.labels.includes('needs-human')), `uncertain sensitive stories are explicitly marked for human review; labels=${JSON.stringify(state.labels)}; output=${r.out}`);
     assert.match(state.comments[0].body, /stale.*News candidate waited 7h without publication \(limit 6h\)[\s\S]*Nothing was deleted/);
     assert.ok(!state.deleted.includes('incoming/low-1a2b3c4d'), 'its branch (and article) are kept');
     assert.deepEqual(state.merged.map(m => m.number), [5], 'the low-risk explainer may publish when sensitive stories are held');
@@ -194,6 +212,7 @@ test('auto-publish: kill switch off means evaluate only, never merge; every rule
     const r = await run('auto-publish.mjs', { GITHUB_API_URL: url });
     assert.equal(r.code, 0, r.out);
     assert.equal(state.merged.length, 0);
+    assert.equal(state.labels, undefined, 'dry-run must not create or apply labels');
     assert.match(r.out, /READY PR #1/);
     assert.match(r.out, /HOLD {2}PR #2[\s\S]*human editorial approval/);
     assert.match(r.out, /HOLD {2}PR #3[\s\S]*uncertain/);
