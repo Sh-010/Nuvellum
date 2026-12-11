@@ -30,6 +30,13 @@ test('branch cleanup is a dry run unless explicitly confirmed', () => {
   assert.match(readFileSync('scripts/cleanup-merged-branches.mjs', 'utf8'), /const confirm = process\.env\.CONFIRM_DELETE === 'yes';/);
 });
 
+test('observability distinguishes incoming-PR builds from main-branch health and reads Vercel commit statuses', () => {
+  const report = readFileSync('scripts/observability-report.mjs', 'utf8');
+  assert.match(report, /const core = \['Security checks', 'CodeQL'\]/);
+  assert.match(report, /Build Nuvellum: enforced on incoming PR heads/);
+  assert.match(report, /\/commits\/\$\{sha\}\/statuses/);
+});
+
 test('the admin learns the GitHub token expiry from GitHub and the desk warns before it lapses', async () => {
   const fetchImpl = async () => new Response('{}', { status: 200, headers: { 'github-authentication-token-expiration': '2026-12-29 12:00:00 UTC' } });
   const gh = createGitHub({ token: 't', fetchImpl, log: {} });
