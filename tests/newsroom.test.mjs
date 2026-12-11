@@ -106,8 +106,7 @@ const story = (over = {}) => ({
   review: { editorialReview: 'passed', risk: 'sensitive' }, verification: { verification: 'cleared' }, ...over
 });
 
-function gate(built) {
-  const runs = REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: 'success', created_at: 't' }));
+function gate(built, runs = REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: 't' }))) {
   const files = [{ filename: built.path, status: 'added' }, ...(built.artPath ? [{ filename: built.artPath, status: 'added' }] : [])];
   return evaluatePublication({ repo: 'R', pr: { state: 'open', base: { ref: 'main' }, head: { ref: built.branch, sha: 's', repo: { full_name: 'R' } }, labels: [] }, files, article: built.markdown, runs });
 }
@@ -191,4 +190,36 @@ test('publication gate does not mistake an explicit video game tie-in for screen
   }));
   const verdict = gate(candidate);
   assert.equal(verdict.publish, true, verdict.reasons.join('; '));
+});
+
+test('publication gate trusts successful exact-head push checks over later bot pull_request failures', () => {
+  const candidate = buildArticle(story({
+    review: { editorialReview: 'passed', risk: 'low' },
+    verification: undefined,
+    aiArt: false,
+    sectionImage: '/images/world.svg'
+  }));
+  const runs = [
+    ...REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-12-11T10:00:00Z' })),
+    ...REQUIRED_CHECKS.map(name => ({ name, event: 'pull_request', status: 'completed', conclusion: 'failure', created_at: '2026-12-11T10:01:00Z' }))
+  ];
+  const verdict = gate(candidate, runs);
+  assert.equal(verdict.publish, true, verdict.reasons.join('; '));
+});
+
+test('publication gate still blocks a failed or missing exact-head push check', () => {
+  const candidate = buildArticle(story({
+    review: { editorialReview: 'passed', risk: 'low' },
+    verification: undefined,
+    aiArt: false,
+    sectionImage: '/images/world.svg'
+  }));
+  const runs = REQUIRED_CHECKS.map((name, i) => ({
+    name, event: 'push', status: 'completed',
+    conclusion: i === 1 ? 'failure' : 'success',
+    created_at: '2026-12-11T10:00:00Z'
+  }));
+  const verdict = gate(candidate, runs);
+  assert.equal(verdict.publish, false);
+  assert.match(verdict.reasons.join('; '), /required check .* concluded failure/);
 });
