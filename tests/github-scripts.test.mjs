@@ -41,8 +41,21 @@ function mockGitHub(state) {
       let body = ''; req.on('data', c => body += c); req.on('end', () => { const pr = state.prs.find(x => x.number === +m[1]); Object.assign(pr, JSON.parse(body)); (state.closed ||= []).push(+m[1]); json(200, pr); });
       return;
     }
-    if (req.method === 'POST' && (m = p.match(new RegExp(`^${base}/issues/(\\d+)/(labels|comments)$`)))) {
-      let body = ''; req.on('data', c => body += c); req.on('end', () => { (state[m[2]] ||= []).push({ number: +m[1], ...JSON.parse(body) }); json(200, {}); });
+    if (req.method === 'POST' && (m = p.match(new RegExp(`^${base}/issues/(\\\\d+)/(labels|comments)$`)))) {
+      let body = ''; req.on('data', c => body += c); req.on('end', () => {
+        const payload = JSON.parse(body);
+        (state[m[2]] ||= []).push({ number: +m[1], ...payload });
+        if (m[2] === 'labels') {
+          const pr = state.prs.find(x => x.number === +m[1]);
+          if (pr) {
+            pr.labels ||= [];
+            for (const name of payload.labels || []) {
+              if (!pr.labels.some(label => String(label.name || label) === name)) pr.labels.push({ name });
+            }
+          }
+        }
+        json(200, {});
+      });
       return;
     }
     if (req.method === 'POST' && p === `${base}/labels`) return json(201, {});
@@ -196,6 +209,7 @@ test('auto-publish: kill switch off means evaluate only, never merge; every rule
     const r = await run('auto-publish.mjs', { GITHUB_API_URL: url });
     assert.equal(r.code, 0, r.out);
     assert.equal(state.merged.length, 0);
+    assert.equal(state.labels, undefined, 'dry-run must not create or apply labels');
     assert.match(r.out, /READY PR #1/);
     assert.match(r.out, /HOLD {2}PR #2[\s\S]*human editorial approval/);
     assert.match(r.out, /HOLD {2}PR #3[\s\S]*uncertain/);
