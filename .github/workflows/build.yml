@@ -34,7 +34,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
       - name: Test newsroom migration engine
-        run: python -m unittest discover -s tests -p 'test_newsroom_engine.py' -v
+        run: python -B -m unittest discover -s tests -p 'test_newsroom_engine.py' -v
       - run: npm test
       - run: npm run build
       - name: Check the built site (what actually deploys)
