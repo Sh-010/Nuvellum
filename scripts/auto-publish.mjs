@@ -154,6 +154,29 @@ for (const [i, pr] of candidates.entries()) {
   const result = await evaluate(pr);
   const label = `PR #${pr.number} ${pr.head.ref} @ ${pr.head.sha.slice(0, 7)}`;
   if (!result.publish) {
+    // Explicit editorial/safety blocks need a person, not repeated automatic
+    // retries. Mark them so observability excludes them from the stuck queue.
+    const humanReviewRequired = result.reasons.some(reason =>
+      /sensitive reporting requires human editorial approval|sensitive story verification|reviewedBy is not|status is "review"|editorialReview is|human-led formats|reclassification required/i.test(reason)
+    );
+    if (humanReviewRequired && !(pr.labels || []).some(l => HOLD_LABELS.has(String(l.name || l).toLowerCase()))) {
+      try {
+        try {
+          await gh('/labels', { method: 'POST', body: JSON.stringify({
+            name: 'needs-human', color: 'd4c5f9',
+            description: 'Requires human editorial review or correction before automatic publication'
+          }) });
+        } catch (err) {
+          if (err.status !== 422) throw err; // The label already exists.
+        }
+        await gh(`/issues/${pr.number}/labels`, {
+          method: 'POST', body: JSON.stringify({ labels: ['needs-human'] })
+        });
+        console.log(`FLAGGED ${label} for human editorial review`);
+      } catch (err) {
+        console.warn(`::warning::Could not mark PR #${pr.number} needs-human: ${err.message}`);
+      }
+    }
     console.log(`HOLD  ${label}\n      - ${result.reasons.join('\n      - ')}`);
     summary.push(`| #${pr.number} | hold | ${result.reasons.join('<br>')} |`);
     continue;
