@@ -35,6 +35,8 @@ test('observability distinguishes incoming-PR builds from main-branch health and
   assert.match(report, /const core = \['Security checks', 'CodeQL'\]/);
   assert.match(report, /Build Nuvellum: enforced on incoming PR heads/);
   assert.match(report, /\/commits\/\$\{sha\}\/statuses/);
+  assert.match(report, /status:terminal \? 'completed' : 'in_progress'/);
+  assert.match(report, /state === 'error' \? 'failure' : state/);
 });
 
 test('observability raises a newsroom-stall warning after the 12-hour operating threshold', () => {
@@ -47,6 +49,7 @@ test('auto-publish flags articles requiring human judgement instead of calling t
   assert.match(publisher, /name: 'needs-human'/);
   assert.match(publisher, /human editorial review or correction/);
   assert.match(publisher, /sensitive reporting requires human editorial approval/);
+  assert.match(publisher, /required check \..*concluded failure\|has not run/);
 });
 
 test('the admin learns the GitHub token expiry from GitHub and the desk warns before it lapses', async () => {
