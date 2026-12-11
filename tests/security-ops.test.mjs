@@ -37,6 +37,18 @@ test('observability distinguishes incoming-PR builds from main-branch health and
   assert.match(report, /\/commits\/\$\{sha\}\/statuses/);
 });
 
+test('observability raises a newsroom-stall warning after the 12-hour operating threshold', () => {
+  const report = readFileSync('scripts/observability-report.mjs', 'utf8');
+  assert.match(report, /age > 12/);
+});
+ 
+test('auto-publish flags articles requiring human judgement instead of calling them stuck', () => {
+  const publisher = readFileSync('scripts/auto-publish.mjs', 'utf8');
+  assert.match(publisher, /name: 'needs-human'/);
+  assert.match(publisher, /human editorial review or correction/);
+  assert.match(publisher, /sensitive reporting requires human editorial approval/);
+});
+
 test('the admin learns the GitHub token expiry from GitHub and the desk warns before it lapses', async () => {
   const fetchImpl = async () => new Response('{}', { status: 200, headers: { 'github-authentication-token-expiration': '2026-12-29 12:00:00 UTC' } });
   const gh = createGitHub({ token: 't', fetchImpl, log: {} });
