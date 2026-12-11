@@ -321,7 +321,7 @@ def gemini(prompt, api_key, *, model=None):
     for attempt in range(2):
         if _GEMINI_HTTP_REQUESTS >= GEMINI_HTTP_REQUEST_CAP:
             raise GeminiBudgetExhausted(
-                f"Gemini request budget exhausted ({_GEMINI_HTTP_REQUESTS}/{GEMINI_HTTP_REQUEST_CAP}); "
+                f"Gemini request cap reached; budget exhausted ({_GEMINI_HTTP_REQUESTS}/{GEMINI_HTTP_REQUEST_CAP}); "
                 "remaining candidates were safely skipped"
             )
         _GEMINI_HTTP_REQUESTS += 1
