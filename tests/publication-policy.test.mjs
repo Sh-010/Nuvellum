@@ -76,14 +76,14 @@ test('blocked when a required check never ran', () => no(input({ runs: [] }), /h
 test('uses the latest run of each check (a re-run fixing a failure counts)', () => {
   const runs = [
     ...REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:05:00Z' })),
-    { name: 'Security checks', status: 'completed', conclusion: 'failure', created_at: '2026-09-26T10:00:00Z' }
+    { name: 'Security checks', event: 'push', status: 'completed', conclusion: 'failure', created_at: '2026-09-26T10:00:00Z' }
   ];
   ok(input({ runs }));
 });
 test('a newer failing run overrides an older success', () => {
   const runs = [
     ...REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' })),
-    { name: 'Security checks', status: 'completed', conclusion: 'cancelled', created_at: '2026-09-26T10:05:00Z' }
+    { name: 'Security checks', event: 'push', status: 'completed', conclusion: 'cancelled', created_at: '2026-09-26T10:05:00Z' }
   ];
   no(input({ runs }), /cancelled/);
 });
