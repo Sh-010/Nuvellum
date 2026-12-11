@@ -68,13 +68,20 @@ COMMENTARY = re.compile(r"\b(opinion|editorial|review|best of|buyers? guide|gift
 RISK_TERMS = re.compile(r"\b(election\w*|candidate\w*|politic\w*|minister\w*|president\w*|parliament\w*|war|missile|attack\w*|"
                         r"fatal|kill(?:ed|ing)?|died|deaths?|injur\w*|lawsuit|court|arrest\w*|charged|accused|"
                         r"allegation|rape|sex abuse|data breach|privacy breach|terror|hostage|crime)\b", re.I)
-TRACK = re.compile(r"^(utm_.*|fbclid|gclid|dclid|msclkid|yclid|igshid|mc_cid|mc_eid|_ga|_gl|ref|ref_src|source|src|partner|share)$", re.I)
+TRACK = re.compile(r"^(utm_.*|at_.*|fbclid|gclid|dclid|msclkid|yclid|igshid|mc_cid|mc_eid|_ga|_gl|ref|ref_src|source|src|partner|share)$", re.I)
 USER_AGENT = "NuvellumNewsroom/6.5 (+https://nuvellum.news)"
 MAX_BYTES = 2_000_000
 MAX_SOURCE_AGE_H = 72
 # Hard upper bound on Gemini HTTP requests within any single run, including retries.
-GEMINI_HTTP_REQUEST_CAP = 6
+# Five candidates can each require duplicate review, drafting, editorial review and,
+# for sensitive material, a second verification pass. Two attempts per call fit this
+# bounded budget while preventing a single failed candidate from exhausting the run.
+GEMINI_HTTP_REQUEST_CAP = 32
 _GEMINI_HTTP_REQUESTS = 0
+
+
+class GeminiBudgetExhausted(RuntimeError):
+    """The bounded per-run model budget is exhausted; stop candidate processing."""
 
 
 def safe_https(value: str) -> bool:
@@ -311,9 +318,12 @@ def gemini(prompt, api_key, *, model=None):
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}
     }
-    for attempt in range(3):
+    for attempt in range(2):
         if _GEMINI_HTTP_REQUESTS >= GEMINI_HTTP_REQUEST_CAP:
-            raise RuntimeError("Gemini per-run request cap reached; safely skipping further candidates")
+            raise GeminiBudgetExhausted(
+                f"Gemini request budget exhausted ({_GEMINI_HTTP_REQUESTS}/{GEMINI_HTTP_REQUEST_CAP}); "
+                "remaining candidates were safely skipped"
+            )
         _GEMINI_HTTP_REQUESTS += 1
         try:
             req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), method="POST",
@@ -325,9 +335,13 @@ def gemini(prompt, api_key, *, model=None):
             text = "".join(p.get("text", "") for p in parts)
             return json.loads(text)
         except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 502, 503) or attempt == 2:
+            if e.code not in (429, 500, 502, 503) or attempt == 1:
                 raise RuntimeError(f"Gemini API returned HTTP {e.code}") from None
-            time.sleep(3 * (attempt + 1))
+            time.sleep(2 * (attempt + 1))
+        except urllib.error.URLError:
+            if attempt == 1:
+                raise RuntimeError("Gemini network request failed after retry") from None
+            time.sleep(2)
     raise RuntimeError("Gemini unavailable")
 
 
@@ -585,6 +599,8 @@ def collect_feeds():
 
 
 def main(argv=None):
+    global _GEMINI_HTTP_REQUESTS
+    _GEMINI_HTTP_REQUESTS = 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="Submit one qualified story to an incoming branch")
     parser.add_argument("--max-candidates", type=int, default=5)
@@ -643,12 +659,19 @@ def main(argv=None):
                               "review_only": not can_autopublish,
                               "sensitive_human_review_required": not is_low_risk}))
             return 0  # Always one approved story per run.
+        except GeminiBudgetExhausted as e:
+            print(json.dumps({"stage": "gemini_budget_exhausted", "title": candidate["title"][:100],
+                              "requests_used": _GEMINI_HTTP_REQUESTS,
+                              "request_cap": GEMINI_HTTP_REQUEST_CAP, "reason": str(e)}, ensure_ascii=False))
+            break
         except Exception as e:
             print(json.dumps({"stage": "candidate_rejected", "title": candidate["title"][:100],
                               "reason": str(e)[:700]}, ensure_ascii=False))
             # On GitHub write failure stop rather than try another and risk >1 submission.
             if args.write and isinstance(e, (urllib.error.HTTPError, urllib.error.URLError)):
                 return 1
+    print(json.dumps({"stage": "run_summary", "gemini_requests_used": _GEMINI_HTTP_REQUESTS,
+                      "gemini_request_cap": GEMINI_HTTP_REQUEST_CAP}, ensure_ascii=False))
     print("No eligible candidate survived the gates; no write.")
     return 0
 
