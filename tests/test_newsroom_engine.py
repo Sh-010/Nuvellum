@@ -24,6 +24,22 @@ class NewsroomMigrationTests(unittest.TestCase):
         self.assertEqual(engine.source_key(url), "https://bbc.co.uk/news/a-story")
         self.assertEqual(engine.canonical_url(url), "https://www.bbc.co.uk/news/a-story")
 
+    def test_bbc_rss_tracking_parameters_are_removed_before_validation(self):
+        url = "https://www.bbc.co.uk/news/articles/cwgkl47djn35o?at_medium=RSS&at_campaign=rss&topic=world"
+        self.assertEqual(engine.canonical_url(url),
+                         "https://www.bbc.co.uk/news/articles/cwgkl47djn35o?topic=world")
+        self.assertEqual(engine.source_key(url),
+                         "https://bbc.co.uk/news/articles/cwgkl47djn35o")
+
+    def test_gemini_request_budget_fails_closed_without_network_access(self):
+        previous = engine._GEMINI_HTTP_REQUESTS
+        try:
+            engine._GEMINI_HTTP_REQUESTS = engine.GEMINI_HTTP_REQUEST_CAP
+            with self.assertRaises(engine.GeminiBudgetExhausted):
+                engine.gemini("test prompt", "not-a-real-key")
+        finally:
+            engine._GEMINI_HTTP_REQUESTS = previous
+
     def test_same_story_query_variants_are_deduplicated(self):
         now = 1_777_000_000
         x = {"title": "Research announcement", "link": "https://www.nasa.gov/news/abc?utm_source=rss",
