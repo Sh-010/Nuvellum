@@ -76,7 +76,7 @@ function run(script, env) {
   });
 }
 
-const green = () => REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' }));
+const green = () => REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' }));
 
 function prFor(number, slug, sha, extra = {}) {
   return {
@@ -168,7 +168,9 @@ test('auto-publish: a time-sensitive candidate waiting over 6h is closed as stal
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(state.closed, [1], 'the 7h-old News PR is closed');
     assert.ok(!state.merged.some(m => m.number === 1), 'a stale story is never published');
-    assert.deepEqual(state.labels, [{ number: 1, labels: ['stale'] }]);
+    assert.deepEqual(state.labels.filter(x => x.labels?.includes('stale')), [{ number: 1, labels: ['stale'] }]);
+    assert.ok(state.labels.some(x => x.number === 2 && x.labels.includes('needs-human')), 'sensitive stories are explicitly marked for human review');
+    assert.ok(state.labels.some(x => x.number === 3 && x.labels.includes('needs-human')), 'uncertain sensitive stories are explicitly marked for human review');
     assert.match(state.comments[0].body, /stale.*News candidate waited 7h without publication \(limit 6h\)[\s\S]*Nothing was deleted/);
     assert.ok(!state.deleted.includes('incoming/low-1a2b3c4d'), 'its branch (and article) are kept');
     assert.deepEqual(state.merged.map(m => m.number), [5], 'the low-risk explainer may publish when sensitive stories are held');
