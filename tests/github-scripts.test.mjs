@@ -41,12 +41,15 @@ function mockGitHub(state) {
       let body = ''; req.on('data', c => body += c); req.on('end', () => { const pr = state.prs.find(x => x.number === +m[1]); Object.assign(pr, JSON.parse(body)); (state.closed ||= []).push(+m[1]); json(200, pr); });
       return;
     }
-    if (req.method === 'POST' && (m = p.match(new RegExp(`^${base}/issues/(\\\\d+)/(labels|comments)$`)))) {
+    const issueParts = p.startsWith(`${base}/issues/`) ? p.slice(`${base}/issues/`.length).split('/') : [];
+    if (req.method === 'POST' && issueParts.length === 2 && Number.isSafeInteger(Number(issueParts[0])) && ['labels', 'comments'].includes(issueParts[1])) {
+      const issueNumber = Number(issueParts[0]);
+      const action = issueParts[1];
       let body = ''; req.on('data', c => body += c); req.on('end', () => {
         const payload = JSON.parse(body);
-        (state[m[2]] ||= []).push({ number: +m[1], ...payload });
-        if (m[2] === 'labels') {
-          const pr = state.prs.find(x => x.number === +m[1]);
+        (state[action] ||= []).push({ number: issueNumber, ...payload });
+        if (action === 'labels') {
+          const pr = state.prs.find(x => x.number === issueNumber);
           if (pr) {
             pr.labels ||= [];
             for (const name of payload.labels || []) {
