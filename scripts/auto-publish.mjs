@@ -159,7 +159,7 @@ for (const [i, pr] of candidates.entries()) {
     const humanReviewRequired = result.reasons.some(reason =>
       /sensitive reporting requires human editorial approval|sensitive story verification|reviewedBy is not|status is "review"|editorialReview is|human-led formats|reclassification required/i.test(reason)
     );
-    if (humanReviewRequired && !(pr.labels || []).some(l => HOLD_LABELS.has(String(l.name || l).toLowerCase()))) {
+    if (!dryRun && humanReviewRequired && !(pr.labels || []).some(l => HOLD_LABELS.has(String(l.name || l).toLowerCase()))) {
       try {
         try {
           await gh('/labels', { method: 'POST', body: JSON.stringify({
