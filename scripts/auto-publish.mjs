@@ -162,7 +162,7 @@ for (const [i, pr] of candidates.entries()) {
     if (!dryRun && humanReviewRequired && !(pr.labels || []).some(l => HOLD_LABELS.has(String(l.name || l).toLowerCase()))) {
       try {
         try {
-          await gh('/labels', { method: 'POST', body: JSON.stringify({
+          await gh(`/repos/${repo}/labels`, { method: 'POST', body: JSON.stringify({
             name: 'needs-human', color: 'd4c5f9',
             description: 'Requires human editorial review or correction before automatic publication'
           }) });
