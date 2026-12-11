@@ -39,7 +39,7 @@ function input(over = {}) {
       { filename: `public/generated/ai/${SLUG}.svg`, status: 'added' }
     ],
     article: over.article ?? md(over.fields),
-    runs: over.runs || REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' }))
+    runs: over.runs || REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' }))
   };
 }
 
@@ -65,24 +65,24 @@ test('unknown risk is blocked', () => no(input({ fields: { risk: undefined } }),
 
 // ---- Checks ------------------------------------------------------------
 test('blocked while a required check is still running', () => {
-  const runs = REQUIRED_CHECKS.map(name => ({ name, status: name === 'CodeQL' ? 'in_progress' : 'completed', conclusion: name === 'CodeQL' ? null : 'success', created_at: 't1' }));
+  const runs = REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: name === 'CodeQL' ? 'in_progress' : 'completed', conclusion: name === 'CodeQL' ? null : 'success', created_at: 't1' }));
   no(input({ runs }), /CodeQL/);
 });
 test('blocked when a required check failed', () => {
-  const runs = REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: name === 'Build Nuvellum' ? 'failure' : 'success', created_at: 't1' }));
+  const runs = REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: name === 'Build Nuvellum' ? 'failure' : 'success', created_at: 't1' }));
   no(input({ runs }), /Build Nuvellum/);
 });
 test('blocked when a required check never ran', () => no(input({ runs: [] }), /has not run/));
 test('uses the latest run of each check (a re-run fixing a failure counts)', () => {
   const runs = [
-    ...REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:05:00Z' })),
+    ...REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:05:00Z' })),
     { name: 'Security checks', status: 'completed', conclusion: 'failure', created_at: '2026-09-26T10:00:00Z' }
   ];
   ok(input({ runs }));
 });
 test('a newer failing run overrides an older success', () => {
   const runs = [
-    ...REQUIRED_CHECKS.map(name => ({ name, status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' })),
+    ...REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T10:00:00Z' })),
     { name: 'Security checks', status: 'completed', conclusion: 'cancelled', created_at: '2026-09-26T10:05:00Z' }
   ];
   no(input({ runs }), /cancelled/);
@@ -170,10 +170,9 @@ test('duplicates: different sources do not conflict', () => {
   assert.equal(duplicateConflicts(a, [b]).length, 0);
 });
 
-// Real pattern observed on PR #29 (2026-09-26): n8n's push (actor Sh-010)
-// ran the checks; the bot-opened PR then added newer pull_request runs that
-// GitHub parked as action_required.
-test('ignores never-approved action_required runs created after green push runs', () => {
+// Incoming branch pushes run the trusted CI. Later bot-created pull_request
+// runs for the same SHA must not override those successful push checks.
+test('ignores pull_request runs created after green push runs', () => {
   const runs = [
     ...REQUIRED_CHECKS.map(name => ({ name, event: 'push', status: 'completed', conclusion: 'success', created_at: '2026-09-26T12:50:10Z' })),
     ...REQUIRED_CHECKS.map(name => ({ name, event: 'pull_request', status: 'completed', conclusion: 'action_required', created_at: '2026-09-26T12:50:30Z' }))
