@@ -117,7 +117,7 @@ if (repo && token) {
 }
 
 const age = staleHours(content.latestAutomatedAt);
-if (autopublish && age !== null && age > 48) {
+if (autopublish && age !== null && age > 12) {
   warnings.push(`No automated publication for ${Math.round(age)}h while autopublish is on`);
 }
 
