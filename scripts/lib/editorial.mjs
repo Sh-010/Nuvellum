@@ -194,12 +194,14 @@ export function evaluatePublication({ pr, repo, files, article, runs }) {
   }
 
   // --- Repository checks on this exact commit ----------------------------
-  // GitHub parks pull_request runs on bot-opened PRs as "action_required"
-  // (awaiting approval). They never ran, so they neither pass nor block; the
-  // push-triggered run on the same commit is the one that counts.
+  // Incoming branches are pushed by the newsroom automation, so the push
+  // event runs the required CI against the exact head SHA. Bot-created
+  // pull_request-context runs can also appear for that same SHA; they are
+  // not the publication gate's trusted CI signal and must not override the
+  // successful push run merely because they were created later.
   for (const name of REQUIRED_CHECKS) {
     const latest = (runs || [])
-      .filter(r => r.name === name && r.conclusion !== 'action_required')
+      .filter(r => r.name === name && r.event === 'push' && r.conclusion !== 'action_required')
       .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
       .pop();
     if (!latest) fail(`required check "${name}" has not run on ${pr?.head?.sha?.slice(0, 7) ?? 'head'}`);
