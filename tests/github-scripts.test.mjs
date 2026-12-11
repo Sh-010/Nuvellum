@@ -195,6 +195,22 @@ test('auto-publish: a time-sensitive candidate waiting over 6h is closed as stal
   } finally { server.close(); }
 });
 
+test('auto-publish: failed required CI is held and labelled for human repair, never merged', async () => {
+  const state = scenario();
+  state.runs['sha-low'] = state.runs['sha-low'].map(run =>
+    run.name === 'Security checks' ? { ...run, conclusion: 'failure' } : run
+  );
+  const { server, url } = await mockGitHub(state);
+  try {
+    const r = await run('auto-publish.mjs', { GITHUB_API_URL: url, NUVELLUM_AUTOPUBLISH: 'on' });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(state.merged.map(m => m.number), [], 'a failed CI story must never merge');
+    assert.ok(state.labels.some(x => x.number === 1 && x.labels.includes('needs-human')),
+      'failed CI is explicitly held for human repair');
+    assert.match(r.out, /FLAGGED PR #1 .* for human review or CI repair/);
+  } finally { server.close(); }
+});
+
 test('auto-publish: with the kill switch off, stale candidates are only reported, never closed', async () => {
   const state = staleScenario();
   const { server, url } = await mockGitHub(state);

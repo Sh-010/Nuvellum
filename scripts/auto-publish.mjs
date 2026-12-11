@@ -157,7 +157,7 @@ for (const [i, pr] of candidates.entries()) {
     // Explicit editorial/safety blocks need a person, not repeated automatic
     // retries. Mark them so observability excludes them from the stuck queue.
     const humanReviewRequired = result.reasons.some(reason =>
-      /sensitive reporting requires human editorial approval|sensitive story verification|reviewedBy is not|status is "review"|editorialReview is|human-led formats|reclassification required/i.test(reason)
+      /sensitive reporting requires human editorial approval|sensitive story verification|reviewedBy is not|status is "review"|editorialReview is|human-led formats|reclassification required|required check .* (?:concluded failure|has not run)/i.test(reason)
     );
     if (!dryRun && humanReviewRequired && !(pr.labels || []).some(l => HOLD_LABELS.has(String(l.name || l).toLowerCase()))) {
       try {
@@ -172,7 +172,7 @@ for (const [i, pr] of candidates.entries()) {
         await gh(`/repos/${repo}/issues/${pr.number}/labels`, {
           method: 'POST', body: JSON.stringify({ labels: ['needs-human'] })
         });
-        console.log(`FLAGGED ${label} for human editorial review`);
+        console.log(`FLAGGED ${label} for human review or CI repair`);
       } catch (err) {
         console.warn(`::warning::Could not mark PR #${pr.number} needs-human: ${err.message}`);
       }

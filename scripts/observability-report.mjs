@@ -100,8 +100,13 @@ if (repo && token) {
       for (const item of statuses || []) {
         const context = String(item.context || '');
         if (!/vercel|deploy/i.test(context) || statusSignals.has(context)) continue;
+        const state = String(item.state || '').toLowerCase();
+        const terminal = ['success', 'failure', 'error'].includes(state);
         statusSignals.set(context, {
-          name:context, status:'completed', conclusion:item.state, url:item.target_url || ''
+          name:context,
+          status:terminal ? 'completed' : 'in_progress',
+          conclusion:state === 'error' ? 'failure' : state,
+          url:item.target_url || ''
         });
       }
       github.deploymentChecks = [...checkSignals, ...statusSignals.values()];
