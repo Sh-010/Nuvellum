@@ -169,7 +169,7 @@ for (const [i, pr] of candidates.entries()) {
         } catch (err) {
           if (err.status !== 422) throw err; // The label already exists.
         }
-        await gh(`/issues/${pr.number}/labels`, {
+        await gh(`/repos/${repo}/issues/${pr.number}/labels`, {
           method: 'POST', body: JSON.stringify({ labels: ['needs-human'] })
         });
         console.log(`FLAGGED ${label} for human editorial review`);
